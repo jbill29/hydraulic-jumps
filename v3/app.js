@@ -16,10 +16,21 @@
   };
   let result=calculateJump(state);
   const fmt=(v,d=3)=>v===null?'—':v.toFixed(d);
+  const regimeButtons = document.querySelectorAll('.regime-picker button');
+  for (const button of regimeButtons) {
+    button.addEventListener('click', () => {
+      state.depth = 0.05;
+      state.velocity = Number(button.dataset.fr) * Math.sqrt(g * state.depth);
+      clearValidation();
+      update();
+    });
+  }
   function update(){
     result=calculateJump(state);
     for(const key of Object.keys(limits)) { $(key).value=state[key]; $(key+'-range').value=state[key]; }
-    $('regime').textContent=result.classification;
+    const inflow = result.fr1 > 1 ? 'Supercritical' : result.fr1 < 1 ? 'Subcritical' : 'Critical';
+    $('regime').textContent = result.hasJump ? inflow + ' → subcritical · ' + result.classification : inflow + ' · no free jump';
+    for (const button of regimeButtons) button.setAttribute('aria-pressed', String(button.dataset.regime === result.classification));
     $('flow-explanation').textContent=descriptions[result.classification];
     $('fr1').textContent=fmt(result.fr1,2);
     $('depth2').textContent=result.hasJump?fmt(result.depth2)+' m':'—';
