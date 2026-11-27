@@ -2,10 +2,9 @@
 (()=>{
   'use strict';
   const $=id=>document.getElementById(id), {calculateJump,g}=Hydraulics;
-  const initial={depth:.08,velocity:3.2,width:.4};
+  const initial={depth:.2,velocity:4.5,width:1};
   const state={...initial,playing:!matchMedia('(prefers-reduced-motion: reduce)').matches,slow:false,time:0};
   const limits={depth:[.02,.4],velocity:[.2,8],width:[.1,2]};
-  const presets={subcritical:[.12,.5],undular:[.08,1.15],weak:[.08,1.85],oscillating:[.08,3.2],steady:[.08,5],strong:[.04,6.5]};
   const descriptions={
     'No jump':'The inflow is already subcritical. These conditions do not support a free hydraulic jump; the depth and velocity shown remain the upstream values.',
     'Critical flow':'The inflow is critical (Fr₁ = 1). The two conjugate depths coincide, so there is no finite jump or jump energy loss.',
@@ -23,34 +22,34 @@
     $('regime').textContent=result.classification;
     $('flow-explanation').textContent=descriptions[result.classification];
     $('fr1').textContent=fmt(result.fr1,2);
-    $('fr1-note').textContent=result.fr1>1?'Supercritical inflow':result.fr1===1?'Critical inflow':'Subcritical inflow';
     $('depth2').textContent=result.hasJump?fmt(result.depth2)+' m':'—';
-    $('depth-ratio').textContent=result.hasJump?fmt(result.ratio,2)+' × the upstream depth':'No sequent jump depth';
+    $('depth-ratio').textContent=result.hasJump?fmt(result.ratio,2) :'—';
     $('loss').textContent=fmt(result.loss)+' m';
-    $('loss-percent').textContent=fmt(100*result.lossFraction,1)+'% of upstream specific energy';
+    $('loss-percent').textContent=fmt(100*result.lossFraction,1)+'%';
     $('discharge').textContent=fmt(result.discharge)+' m³/s';
     $('velocity2').textContent=result.hasJump?fmt(result.velocity2,2)+' m/s':'—';
     $('fr2').textContent=fmt(result.fr2,2);
     $('power').textContent=result.power>=1000?fmt(result.power/1000,2)+' kW':fmt(result.power,1)+' W';
+    $('critical-depth').textContent=fmt(result.criticalDepth)+' m';
+    $('length').textContent=result.hasJump && result.fr1>=1.7 ? fmt(6*result.depth2,2)+' m' : '—';
     drawPlots(); drawFlume();
   }
   for(const key of Object.keys(limits)) {
     const number=$(key), range=$(key+'-range');
-    range.addEventListener('input',()=>{ state[key]=Number(range.value); $('preset').value='custom'; number.setAttribute('aria-invalid','false'); $('input-message').textContent=''; update(); });
+    range.addEventListener('input',()=>{ state[key]=Number(range.value);  number.setAttribute('aria-invalid','false'); $('input-message').textContent=''; update(); });
     number.addEventListener('input',()=>{
       const n=number.valueAsNumber,[min,max]=limits[key];
       const valid=Number.isFinite(n)&&n>=min&&n<=max;
       number.setAttribute('aria-invalid',String(!valid));
       if(!valid){$('input-message').textContent=`Enter ${key} between ${min} and ${max}. The last valid result is shown.`;return;}
-      $('input-message').textContent=''; state[key]=n; $('preset').value='custom';
+      $('input-message').textContent=''; state[key]=n; 
       // Do not replace the active numeric field while a user is typing decimals.
       range.value=n; const selection=number.value; update(); number.value=selection;
     });
     number.addEventListener('change',()=>{if(number.getAttribute('aria-invalid')==='true'){number.value=state[key];number.setAttribute('aria-invalid','false');$('input-message').textContent='Invalid entry reverted to the last valid value.';}});
   }
-  $('preset').addEventListener('change',()=>{const p=presets[$('preset').value];if(p){state.depth=p[0];state.velocity=p[1];clearValidation();update();}});
   function clearValidation(){for(const key of Object.keys(limits))$(key).setAttribute('aria-invalid','false');$('input-message').textContent='';}
-  $('reset').addEventListener('click',()=>{Object.assign(state,initial);$('preset').value='oscillating';clearValidation();update();});
+  $('reset').addEventListener('click',()=>{Object.assign(state,initial);clearValidation();update();});
   function pauseLabel(){ $('pause').textContent=state.playing?'Pause':'Play';$('pause').setAttribute('aria-pressed',String(!state.playing)); }
   $('pause').addEventListener('click',()=>{state.playing=!state.playing;pauseLabel();});
   $('slow').addEventListener('click',()=>{state.slow=!state.slow;$('slow').setAttribute('aria-pressed',String(state.slow));});
@@ -215,7 +214,7 @@
     if(jump)text(`V₂ = ${fmt(r.velocity2,2)} m/s →`,920,Math.max(45,bed-h2-44),13,'#ecf5f6','center');
     if(jump){ctx.strokeStyle='#e29570';ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(toe,bed+26);ctx.lineTo(toe,bed+45);ctx.stroke();ctx.setLineDash([]);text(undular?'WAVE TRANSITION':'JUMP TOE',toe,bed+65,11,'#e7a180','center');}
     text('HORIZONTAL CHANNEL BED',80,bed+65,10,'#9bb2be');
-    text(jump?'SUPERCRITICAL':'SUBCRITICAL',190,143,11,'#83bac8','center');
+    text(jump?'SUPERCRITICAL':r.fr1===1?'CRITICAL':'SUBCRITICAL',190,143,11,'#83bac8','center');
     if(jump)text('SUBCRITICAL',920,Math.max(22,bed-h2-75),11,'#83bac8','center');
     function depthMarker(x,h,label,color){ctx.strokeStyle=color;ctx.lineWidth=1;ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(x,bed-3);ctx.lineTo(x,bed-h);ctx.stroke();ctx.setLineDash([]);text(label,x,bed-h-17,13,color,'center');}
   }
